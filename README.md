@@ -1,4 +1,4 @@
-# pivx402payment
+# pivx-402
 
 **HTTP 402 Payment Required middleware for PIVX.** Gate any Express route
 behind a real PIV payment (transparent or shielded) in a few lines of
@@ -60,7 +60,7 @@ run your own.
 ## 2. Install
 
 ```bash
-npm install pivx402payment
+npm install pivx-402
 ```
 
 Node ≥ 20. Works with Express 4. (Express 5 untested; should be a small fix
@@ -70,7 +70,7 @@ if it bites you.)
 
 ```ts
 import express from "express";
-import { pivx402, ExplorerBackend } from "pivx402payment";
+import { pivx402, ExplorerBackend } from "pivx-402";
 
 const app = express();
 
@@ -127,6 +127,10 @@ price: async (req) => ({
 The default nonce store is in-memory. That means:
 - Lost on restart (already-paid nonces become replayable).
 - Doesn't work across multiple app instances.
+- **Each `pivx402()` call gets its own store by default.** If two routes share
+  the same `payTo` + price + scheme, you MUST pass the *same* `nonceStore`
+  instance to both — otherwise a single broadcast tx will be redeemable on
+  each route independently.
 
 Implement `NonceStore` against Redis or Postgres:
 
@@ -171,7 +175,7 @@ sitting in front of it.
 ## 1. Install
 
 ```bash
-npm install pivx402payment
+npm install pivx-402
 ```
 
 You'll also need a way to broadcast PIVX transactions. Options, easiest
@@ -190,7 +194,7 @@ broadcast txid.
 ## 2. The 5-line version
 
 ```ts
-import { payAndFetch, type Payer } from "pivx402payment";
+import { payAndFetch, type Payer } from "pivx-402";
 
 const payer: Payer = async (req) => {
   // req.scheme, req.payTo, req.maxAmountRequired, req.nonce, req.network
@@ -216,7 +220,7 @@ that paid https://pivx402.computingcache.com/cat:
 ```ts
 import { execFileSync } from "node:child_process";
 import { Buffer } from "node:buffer";
-import type { Payer } from "pivx402payment";
+import type { Payer } from "pivx-402";
 
 const PIVX_CLI = "/path/to/pivx-cli";
 const PIVX_TX  = "/path/to/pivx-tx";
@@ -279,7 +283,7 @@ handles propagation delay.
 Agents that spend real money should at least enforce:
 
 ```ts
-import { payAndFetch, pivToSats, type Payer } from "pivx402payment";
+import { payAndFetch, pivToSats, type Payer } from "pivx-402";
 
 const MAX_PER_CALL    = pivToSats("0.001");
 const MAX_PER_SESSION = pivToSats("0.05");
@@ -463,7 +467,7 @@ instead). Shielded funds for a transparent endpoint always need a 2-tx flow.
 ### Backends
 
 ```ts
-import { NodeRpcBackend, ExplorerBackend } from "pivx402payment";
+import { NodeRpcBackend, ExplorerBackend } from "pivx-402";
 
 // pivxd JSON-RPC (required for shielded verification).
 new NodeRpcBackend({ url: "http://127.0.0.1:51473", username: "u", password: "p" });
@@ -484,7 +488,7 @@ interface PivxBackend {
 ### Client helper
 
 ```ts
-import { payAndFetch, type Payer } from "pivx402payment";
+import { payAndFetch, type Payer } from "pivx-402";
 const { response, requirement, txid } = await payAndFetch(url, payer);
 ```
 
@@ -576,6 +580,22 @@ GET /resource
 - **Mind dust limits.** PIVX rejects sends below ~0.0001 PIV in practice.
 - **`MIN_CONFIRMATIONS` is a knob, not a default.** 0 for cheap calls, 6+
   for anything you'd be sad to lose to a re-org.
+- **Payment proofs are public and unauthenticated — guard against
+  front-running.** A transparent proof is just `(txid, nonce)`, and *both*
+  values are public: the nonce travels in the on-chain `OP_RETURN`. Anyone
+  watching the mempool or chain can read a payer's transaction and submit the
+  same `(txid, nonce)` first, claiming the nonce and receiving the resource;
+  the real payer then gets `nonce_replayed`. The server is still paid, but the
+  paying client can be denied while an observer gets the resource for free.
+  This is inherent to the bare x402 scheme — the proof carries no signature
+  binding it to the payer. Mitigations:
+  - Keep `minConfirmations >= 1` so a proof can't be redeemed straight from the
+    mempool; treat `0` as best-effort, low-value only.
+  - For anything high-value, require client authentication on the request
+    (API key, signed header) in addition to the payment, so the entitlement is
+    bound to a known caller rather than to whoever submits the proof first.
+  - Shielded (`pivx-shield`) payments narrow this: the memo-borne nonce is only
+    visible to the holder of the viewing key, not to a public observer.
 
 ---
 

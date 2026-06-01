@@ -1,4 +1,4 @@
-# pivx402payment cat demo — explorer-backed, no local pivxd.
+# pivx-402 cat demo — explorer-backed, no local pivxd.
 #
 # Serves /cat behind HTTP 402 Payment Required, verifying payments through a
 # BlockBook-compatible PIVX explorer. Set PIVX_PAY_TO + PIVX_NETWORK + PRICE_PIV

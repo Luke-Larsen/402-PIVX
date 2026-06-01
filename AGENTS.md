@@ -1,4 +1,4 @@
-# AGENTS.md: pivx402payment for AI agents
+# AGENTS.md: pivx-402 for AI agents
 
 For **AI agents** (Claude, GPT-class models, autonomous task runners,
 tool-using LLM apps) and the engineers wiring them up.
@@ -36,7 +36,7 @@ no per-customer accounts. The protocol is the account.
 ### Minimal recipe
 
 ```ts
-import { payAndFetch, type Payer } from "pivx402payment";
+import { payAndFetch, type Payer } from "pivx-402";
 
 const payer: Payer = async (req) => {
   // req.scheme:   "pivx-transparent" | "pivx-shield"
@@ -159,7 +159,7 @@ This is the workflow the model should follow when a user asks for a
 
 ```ts
 import express from "express";
-import { pivx402, NodeRpcBackend } from "pivx402payment";
+import { pivx402, NodeRpcBackend } from "pivx-402";
 
 const app = express();
 
@@ -257,5 +257,5 @@ GET /resource
   → 402 + { error: <reason> } if verification failed
 ```
 
-If your agent stays inside this card, it can talk to any `pivx402payment`
+If your agent stays inside this card, it can talk to any `pivx-402`
 endpoint without further help.

@@ -6,17 +6,23 @@ export interface NonceStore {
 /** In-memory store. Fine for a single process; swap for Redis in production. */
 export class InMemoryNonceStore implements NonceStore {
   private readonly used = new Map<string, number>();
+  private lastSweep = 0;
+  /** Minimum gap between sweeps. Sweep is O(n); don't run it on every claim. */
+  private static readonly SWEEP_INTERVAL_MS = 60_000;
   constructor(private readonly ttlMs: number = 24 * 60 * 60 * 1000) {}
 
   async claim(nonce: string): Promise<boolean> {
-    this.sweep();
+    this.maybeSweep();
     if (this.used.has(nonce)) return false;
     this.used.set(nonce, Date.now());
     return true;
   }
 
-  private sweep(): void {
-    const cutoff = Date.now() - this.ttlMs;
+  private maybeSweep(): void {
+    const now = Date.now();
+    if (now - this.lastSweep < InMemoryNonceStore.SWEEP_INTERVAL_MS) return;
+    this.lastSweep = now;
+    const cutoff = now - this.ttlMs;
     for (const [k, t] of this.used) if (t < cutoff) this.used.delete(k);
   }
 }

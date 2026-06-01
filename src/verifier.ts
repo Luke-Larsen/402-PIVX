@@ -29,12 +29,17 @@ export class Verifier {
       return { ok: false, reason: "missing_nonce", details: "proof nonce does not match requirement" };
     }
 
-    const onChain =
-      requirement.scheme === "pivx-transparent"
-        ? await this.verifyTransparent(requirement, proof)
-        : requirement.scheme === "pivx-shield"
-          ? await this.verifyShielded(requirement, proof)
-          : { ok: false as const, reason: "scheme_unsupported" as const };
+    let onChain: VerificationResult;
+    switch (requirement.scheme) {
+      case "pivx-transparent":
+        onChain = await this.verifyTransparent(requirement, proof);
+        break;
+      case "pivx-shield":
+        onChain = await this.verifyShielded(requirement, proof);
+        break;
+      default:
+        return assertNever(requirement.scheme);
+    }
 
     if (!onChain.ok) return onChain;
 
@@ -125,4 +130,8 @@ export class Verifier {
 
     return { ok: true };
   }
+}
+
+function assertNever(x: never): never {
+  throw new Error(`unreachable scheme: ${String(x)}`);
 }

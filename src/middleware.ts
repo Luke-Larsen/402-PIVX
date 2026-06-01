@@ -27,6 +27,14 @@ export interface MiddlewareOptions {
   maxTimeoutSeconds?: number;
   /** Static price, or a per-request function (may be async). */
   price: PriceConfig | PriceResolver;
+  /**
+   * Replay-protection store. Defaults to a per-middleware in-memory store.
+   *
+   * IMPORTANT: if you mount pivx402() on multiple routes that share the same
+   * payTo, scheme, and price, you MUST pass the *same* nonceStore instance to
+   * each — otherwise a single broadcast tx can be redeemed against every route.
+   * For multi-process deployments, supply a shared backing store (e.g. Redis).
+   */
   nonceStore?: NonceStore;
 }
 
@@ -66,7 +74,7 @@ export function pivx402(opts: MiddlewareOptions): RequestHandler {
         nonce: randomNonce(),
         minConfirmations: opts.minConfirmations ?? 1,
         maxTimeoutSeconds: opts.maxTimeoutSeconds ?? 600,
-        resource: req.originalUrl ?? req.url,
+        resource: req.originalUrl,
         description: price.description,
       });
     }
@@ -89,7 +97,7 @@ export function pivx402(opts: MiddlewareOptions): RequestHandler {
       nonce: proof.payload.nonce,
       minConfirmations: opts.minConfirmations ?? 1,
       maxTimeoutSeconds: opts.maxTimeoutSeconds ?? 600,
-      resource: req.originalUrl ?? req.url,
+      resource: req.originalUrl,
       description: price.description,
     };
 

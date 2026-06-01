@@ -43,16 +43,17 @@ test("payAndFetch: does the 402 dance and attaches X-Payment on retry", async ()
     return new Response("cat", { status: 200 });
   }) as unknown as typeof fetch;
 
+  const broadcastTxid = "f".repeat(64);
   const result = await payAndFetch("http://x/cat", async (req) => {
     assert.equal(req.nonce, REQ.nonce);
-    return "tx-broadcast-id";
+    return broadcastTxid;
   }, { fetchImpl });
 
   assert.equal(result.response.status, 200);
-  assert.equal(result.txid, "tx-broadcast-id");
+  assert.equal(result.txid, broadcastTxid);
   assert.ok(sentPayment, "X-Payment header should be set on retry");
   const proof = decodeProof(sentPayment);
-  assert.equal(proof.payload.txid, "tx-broadcast-id");
+  assert.equal(proof.payload.txid, broadcastTxid);
   assert.equal(proof.payload.nonce, REQ.nonce);
 });
 

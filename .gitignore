@@ -4,6 +4,9 @@ dist/
 .env.local
 .env.*.local
 
+# npm auth — never commit a token
+.npmrc
+
 # install.sh artifacts
 .pivx/
 .pivx-data/

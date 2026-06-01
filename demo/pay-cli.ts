@@ -23,21 +23,19 @@ interface Opts {
 }
 
 function parseArgs(argv: string[]): Opts {
+  // Resolve binary paths: explicit PIVX_CLI/PIVX_TX win, then PIVX_BIN_DIR/<name>,
+  // then bare names so PATH lookup applies.
+  const binDir = process.env.PIVX_BIN_DIR;
   const opts: Opts = {
     url: "",
-    pivxCli: process.env.PIVX_CLI ?? `${process.env.PIVX_BIN_DIR ?? ""}/pivx-cli`.replace(/^\//, "/"),
-    pivxTx: process.env.PIVX_TX ?? `${process.env.PIVX_BIN_DIR ?? ""}/pivx-tx`.replace(/^\//, "/"),
+    pivxCli: process.env.PIVX_CLI ?? (binDir ? `${binDir}/pivx-cli` : "pivx-cli"),
+    pivxTx: process.env.PIVX_TX ?? (binDir ? `${binDir}/pivx-tx` : "pivx-tx"),
     datadir: process.env.PIVX_DATADIR,
     network: (process.env.PIVX_NETWORK as Opts["network"]) ?? "regtest",
     mineBlocks: Number(process.env.MINE_BLOCKS ?? 1),
     feeRate: process.env.FEE_RATE ?? "0.001",
     verbose: false,
   };
-  // If PIVX_BIN_DIR wasn't set, fall back to bare names (PATH lookup).
-  if (!process.env.PIVX_BIN_DIR) {
-    if (!process.env.PIVX_CLI) opts.pivxCli = "pivx-cli";
-    if (!process.env.PIVX_TX) opts.pivxTx = "pivx-tx";
-  }
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
     const v = () => argv[++i];
@@ -175,6 +173,11 @@ function payTransparent(opts: Opts, req: PaymentRequirement): string {
 
   // 3. splice in OP_RETURN with the nonce as a literal byte push
   //    pivx-tx parses single-quoted ASCII as an OP_PUSHBYTES literal.
+  //    The server's randomNonce() emits 32 hex chars; reject anything else
+  //    so a hostile/buggy server can't smuggle quotes into our pivx-tx arg.
+  if (!/^[0-9a-fA-F]+$/.test(req.nonce)) {
+    throw new Error(`server returned non-hex nonce: ${JSON.stringify(req.nonce)}`);
+  }
   log(opts, `pivx-tx outscript=0:OP_RETURN '${req.nonce}'`);
   const withOpReturn = tx(opts, funded, `outscript=0:OP_RETURN '${req.nonce}'`);
 

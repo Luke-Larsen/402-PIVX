@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# install.sh — one-shot setup for pivx402payment.
+# install.sh — one-shot setup for pivx-402.
 #
 # Brings up a PIVX node (regtest by default), wires the cat demo to it, and
 # leaves you with a running 402-gated endpoint plus a pay-cli that completes

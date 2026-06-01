@@ -93,27 +93,35 @@ export class NodeRpcBackend implements PivxBackend {
   }
 
   async viewShieldedTransaction(txid: string): Promise<ShieldedTxInfo | null> {
-    let raw: ViewShieldTransactionResult | null;
-    try {
-      raw = await this.call<ViewShieldTransactionResult>("viewshieldtransaction", [txid]);
-    } catch (err) {
-      const msg = err instanceof Error ? err.message : String(err);
+    // viewshieldtransaction returns the decrypted outputs (requires viewing keys
+    // in the wallet) but no confirmations; getrawtransaction returns
+    // confirmations for any tx the node knows about. Fire both in parallel —
+    // they're independent and each is a network round-trip.
+    const [rawResult, chainResult] = await Promise.allSettled([
+      this.call<ViewShieldTransactionResult>("viewshieldtransaction", [txid]),
+      this.call<GetRawTransactionResult>("getrawtransaction", [txid, true]),
+    ]);
+
+    if (rawResult.status === "rejected") {
+      const msg = rawResult.reason instanceof Error
+        ? rawResult.reason.message
+        : String(rawResult.reason);
       // -5: not in wallet (no viewing key for any output). Treat as "not visible".
       // -1: txid not found. Either way the verifier should see "tx_not_found".
       if (/No such mempool|No information available|-5|-1/i.test(msg)) return null;
-      throw err;
+      throw rawResult.reason;
     }
+    const raw = rawResult.value;
     if (!raw) return null;
 
-    // viewshieldtransaction doesn't return confirmations; getrawtransaction does
-    // and works for any chain tx (no wallet required).
     let confirmations = 0;
-    try {
-      const chain = await this.call<GetRawTransactionResult>("getrawtransaction", [txid, true]);
-      confirmations = chain?.confirmations ?? 0;
-    } catch (err) {
-      const msg = err instanceof Error ? err.message : String(err);
-      if (!/No such mempool|No information available|-5/i.test(msg)) throw err;
+    if (chainResult.status === "fulfilled") {
+      confirmations = chainResult.value?.confirmations ?? 0;
+    } else {
+      const msg = chainResult.reason instanceof Error
+        ? chainResult.reason.message
+        : String(chainResult.reason);
+      if (!/No such mempool|No information available|-5/i.test(msg)) throw chainResult.reason;
       // tx not yet on the chain or in mempool — treat as 0 confirmations.
     }
 

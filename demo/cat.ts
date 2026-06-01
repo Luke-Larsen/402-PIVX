@@ -1,12 +1,6 @@
 import express from "express";
-import {
-  ExplorerBackend,
-  NodeRpcBackend,
-  pivx402,
-  type Network,
-  type PivxBackend,
-  type Scheme,
-} from "../src";
+import { pivx402, type Network, type Scheme } from "../src";
+import { makeBackend, networkFromEnv } from "./common";
 
 // 0.0001 PIV (10,000 sats). PIVX's network dust limit is ~546 sats, but the
 // wallet refuses sends below ~minRelayTxFee, which is higher; 0.0001 clears
@@ -16,38 +10,12 @@ const SCHEME: Scheme = (process.env.SCHEME as Scheme) ?? "pivx-transparent";
 const PORT = Number(process.env.PORT ?? 4403);
 const NETWORK: Network = networkFromEnv(process.env.PIVX_NETWORK);
 
-function networkFromEnv(v: string | undefined): Network {
-  switch (v) {
-    case "mainnet": case undefined: case "": return "pivx-mainnet";
-    case "testnet": return "pivx-testnet";
-    case "regtest": return "pivx-regtest";
-    default: return v as Network;
-  }
-}
-
 // For transparent: a normal D... address. For shield: a ps1... address.
 const PAY_TO =
   process.env.PIVX_PAY_TO ??
   (SCHEME === "pivx-shield"
     ? "ps1examplexxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
     : "D7VFeM7zPVtjwoTW1cD5BdQ6ERSXNXtBYK");
-
-function makeBackend(): PivxBackend {
-  if (process.env.PIVX_RPC_URL) {
-    return new NodeRpcBackend({
-      url: process.env.PIVX_RPC_URL,
-      username: process.env.PIVX_RPC_USER,
-      password: process.env.PIVX_RPC_PASSWORD,
-    });
-  }
-  if (SCHEME === "pivx-shield") {
-    throw new Error(
-      "pivx-shield requires PIVX_RPC_URL (an explorer cannot decrypt shielded outputs)",
-    );
-  }
-  const explorer = process.env.PIVX_EXPLORER_URL ?? "https://explorer.duddino.com";
-  return new ExplorerBackend({ baseUrl: explorer });
-}
 
 const CAT_SVG = `<?xml version="1.0" encoding="UTF-8"?>
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" width="240" height="240">
@@ -81,7 +49,7 @@ const app = express();
 app.get(
   "/cat",
   pivx402({
-    backend: makeBackend(),
+    backend: makeBackend({ scheme: SCHEME }),
     network: NETWORK,
     scheme: SCHEME,
     minConfirmations: Number(process.env.MIN_CONFIRMATIONS ?? 1),
